@@ -17,7 +17,7 @@ import {
            (ended)="playingChange.emit(false)"
            (pause)="playingChange.emit(false)"
            (error)="playingChange.emit(false); played.emit()"></audio>
-    <button aria-label="anhören" [disabled]="disabled" [class.wobbling]="wobbling"
+    <button aria-label="anhören" [attr.data-cy]="dataCy" [disabled]="disabled" [class.wobbling]="wobbling"
             (animationend)="wobbling = false" (click)="audio.play()">
       <svg viewBox="0 0 85 85" fill="none" xmlns="http://www.w3.org/2000/svg">
         <circle cx="46.5" cy="46.5" r="38.5" fill="#d1dfe3"/>
@@ -73,6 +73,7 @@ import {
 })
 export class AudioButtonComponent implements OnChanges {
   @Input() src = '';
+  @Input() dataCy = 'audio-play-button';
   @Input() disabled = false;
   @Input() wobble = 0;
   @Output() playingChange = new EventEmitter<boolean>();

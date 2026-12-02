@@ -17,7 +17,8 @@ import { Answer } from 'common/interfaces/unit';
     <div class="cells" [class.stacked]="layout === 'row'">
       @for (answer of answers; let answerIndex = $index; track answerIndex) {
         <button [attr.aria-label]="'Antwort ' + (answerIndex + 1)" [class.locked]="locked"
-                [attr.aria-disabled]="locked" (click)="answerClick.emit(answerIndex)">
+                [attr.aria-disabled]="locked" [attr.data-cy]="'answer-button-' + answerIndex"
+                (click)="answerClick.emit(answerIndex)">
           <img [src]="answer.src" alt="" [class.selected]="isSelected[answerIndex]">
         </button>
       }

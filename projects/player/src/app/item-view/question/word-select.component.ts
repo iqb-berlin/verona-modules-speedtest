@@ -28,6 +28,7 @@ interface TextPart {
       @for (part of parts; track $index) {
         @if (part.wordIndex !== undefined) {
           <span class="word" [class.selected]="isSelected[part.wordIndex]" [class.locked]="locked"
+                [attr.data-cy]="'word-' + part.wordIndex"
                 (click)="wordClick.emit(part.wordIndex)">{{ part.text }}</span>
         } @else {
           <span>{{ part.text }}</span>

@@ -26,6 +26,7 @@ import { AudioButtonComponent } from '../audio-button.component';
         @for (answer of answers; let answerIndex = $index; track answerIndex) {
           <button [class.selected]="isSelected[answerIndex]" [class.locked]="locked"
                   [attr.aria-disabled]="locked"
+                  [attr.data-cy]="'answer-button-' + answerIndex"
                   [style.background-color]="buttonColor"
                   (click)="answerClick.emit(answerIndex)">{{ answer.text }}</button>
         }

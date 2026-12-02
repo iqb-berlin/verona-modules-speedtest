@@ -4,7 +4,7 @@ import { LatexPipe } from 'common/latex.pipe';
 @Component({
   selector: 'speedtest-player-text-question',
   imports: [LatexPipe],
-  template: '<p class="latex-block" [innerHTML]="text | latex: latex"></p>',
+  template: '<p class="latex-block" data-cy="question-text" [innerHTML]="text | latex: latex"></p>',
   changeDetection: ChangeDetectionStrategy.Eager,
   styles: `
     :host {

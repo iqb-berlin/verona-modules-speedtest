@@ -5,7 +5,7 @@ import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
 @Component({
   selector: 'speedtest-player-next-button',
   template: `
-    <button aria-label="weiter" [class.locked]="locked" [attr.aria-disabled]="locked">
+    <button aria-label="weiter" data-cy="unit-next-button" [class.locked]="locked" [attr.aria-disabled]="locked">
       <svg width="85" height="85" viewBox="0 0 85 85" fill="none" xmlns="http://www.w3.org/2000/svg">
         <circle class="shadow" cx="46.5" cy="46.5" r="38.5" fill="#d1dfe3"/>
         <circle cx="40" cy="40" r="40" fill="#196175"/>

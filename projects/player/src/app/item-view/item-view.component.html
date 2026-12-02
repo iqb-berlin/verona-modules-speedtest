@@ -1,6 +1,6 @@
 <div class="screen">
     @if (unit.instructionText) {
-        <p class="instruction-text">{{ unit.instructionText }}</p>
+        <p class="instruction-text" data-cy="instruction-text">{{ unit.instructionText }}</p>
     }
     <div class="stage" [class]="stageLayout"
          [style.grid-template-rows]="stageRows"
