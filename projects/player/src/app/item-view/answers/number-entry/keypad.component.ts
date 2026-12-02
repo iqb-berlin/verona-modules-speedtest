@@ -13,9 +13,11 @@ import { MatIcon } from '@angular/material/icon';
     <div class="keys">
       @for (digit of digits; track digit) {
         <button [class.locked]="locked" [attr.aria-disabled]="locked"
+                [attr.data-cy]="'math-input-button-' + digit"
                 (click)="digitClick.emit(digit)">{{ digit }}</button>
       }
-      <button class="delete" aria-label="löschen" [class.locked]="locked" [attr.aria-disabled]="locked"
+      <button class="delete" aria-label="löschen" data-cy="math-backspace-button" [class.locked]="locked"
+              [attr.aria-disabled]="locked"
               (click)="deleteClick.emit()">
         <mat-icon>backspace</mat-icon>
       </button>

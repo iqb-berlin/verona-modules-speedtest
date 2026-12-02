@@ -13,6 +13,7 @@ import {
         <button [class.active]="$index === activeIndex" [class.locked]="locked"
                 [attr.aria-disabled]="locked"
                 [attr.aria-label]="'Ziffer ' + ($index + 1)"
+                [attr.data-cy]="'number-box-' + $index"
                 (click)="boxClick.emit($index)">{{ digit }}</button>
       }
     </div>

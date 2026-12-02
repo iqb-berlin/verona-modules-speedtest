@@ -12,7 +12,7 @@ import { LatexPipe } from 'common/latex.pipe';
     <figure>
       <img [src]="src" [alt]="caption">
       @if (caption) {
-        <figcaption class="latex-block" [innerHTML]="caption | latex: latex"></figcaption>
+        <figcaption class="latex-block" data-cy="image-question-text" [innerHTML]="caption | latex: latex"></figcaption>
       }
     </figure>
   `,

@@ -22,11 +22,13 @@ import { AudioButtonComponent } from '../audio-button.component';
           @if (withAudio) {
             <speedtest-player-audio-button [src]="answer.src ?? ''"
                                            [disabled]="audioPlaying"
+                                           [dataCy]="'audio-answer-play-' + answerIndex"
                                            (playingChange)="playingChange.emit($event)">
             </speedtest-player-audio-button>
           }
           <button [class.selected]="isSelected[answerIndex]" [class.locked]="locked"
                   [attr.aria-disabled]="locked"
+                  [attr.data-cy]="'answer-button-' + answerIndex"
                   [style.background-color]="buttonColor"
                   (click)="answerClick.emit(answerIndex)">
             @if (answer.splitPosition) {
