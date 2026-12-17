@@ -1,5 +1,10 @@
 # Reviewing saved answers
 
+Check for `supportsSpeedtestReview: true` on the player's `vopReadyNotification`.
+[VERONA 5.2](https://github.com/verona-interfaces/player/blob/93c472f73158ec6538de0e5fe09602f315cab615/playerapi.yaml#L313-L385)
+defines page navigation and print layout. It has no read-only replay flag. The two extra fields
+are specific to this player. Keep `printMode` and `startPage` independent of activation.
+
 Set `playerConfig.speedtestReview` to the boolean `true` in the host's `vopStartCommand`.
 This is an opt-in Speedtest extension. Use it in a separate review session after the timed attempt.
 With the option omitted, starting with a saved attempt still continues at the next item or shows the outro.

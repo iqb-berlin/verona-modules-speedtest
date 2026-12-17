@@ -30,6 +30,7 @@ export class VeronaAPIService {
     const metadata: string | null | undefined = document.getElementById('verona-metadata')?.textContent;
     VeronaAPIService.sendMessage({
       type: 'vopReadyNotification',
+      supportsSpeedtestReview: true,
       metadata: metadata ? JSON.parse(metadata) as object : {}
     });
   }
@@ -46,7 +47,7 @@ export class VeronaAPIService {
     VeronaAPIService.sendMessage({
       type: 'vopStateChangedNotification',
       sessionId: VeronaAPIService.sessionID as string,
-      timeStamp: String(Date.now()),
+      timeStamp: new Date().toISOString(),
       playerState: { currentPage, validPages: Object.fromEntries(pages.map(page => [page, page])) }
     });
   }
@@ -101,6 +102,7 @@ export interface StartCommand {
 // Outgoing
 export interface ReadyNotification {
   type: 'vopReadyNotification';
+  supportsSpeedtestReview: boolean;
   metadata: object;
 }
 

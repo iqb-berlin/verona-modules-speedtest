@@ -181,6 +181,23 @@ describe('AppComponent', () => {
       vi.useRealTimers();
     });
 
+    it('advertises opt-in review and reports only VERONA 5.2 page state', () => {
+      vi.spyOn(VeronaAPIService, 'sendReady').mockRestore();
+      sendReviewPage.mockRestore();
+      const host = vi.spyOn(window.parent, 'postMessage').mockImplementation(() => undefined);
+      try {
+        VeronaAPIService.sendReady();
+        expect(host.mock.calls[0][0]).toMatchObject({ type: 'vopReadyNotification', supportsSpeedtestReview: true });
+        start(textUnit([0]), { question_0: record(1) });
+        expect(host.mock.calls[1][0]).toEqual({
+          type: 'vopStateChangedNotification', sessionId: 'review',
+          timeStamp: new Date().toISOString(), playerState: { validPages: { 1: '1' }, currentPage: '1' }
+        });
+      } finally {
+        host.mockRestore();
+      }
+    });
+
     it('only offers recorded pages, ignores foreign commands and never submits a response', () => {
       start(textUnit([1, 0, 0]), { question_0: record(0), question_2: record(1) });
       expect(sendReviewPage).toHaveBeenCalledWith('1', ['1', '3']);
