@@ -35,6 +35,7 @@ import { NextButtonComponent } from './next-button.component';
 export class ItemViewComponent implements OnChanges {
   @Input() item!: Item;
   @Input() unit!: Unit;
+  @Input() savedAnswer?: number | number[];
   @Output() responseGiven = new EventEmitter<number | number[]>();
 
   selectedAnswers: number[] = [];
@@ -70,11 +71,21 @@ export class ItemViewComponent implements OnChanges {
                                          this.answersInQuestion, this.needsNextButton);
       [this.answerAreaWidth, this.answerAreaHeight] = ItemViewComponent.answerAreaFor(this.unit.layout, ratio);
     }
-    if (changes['item']) {
+    if (changes['item'] || changes['savedAnswer']) {
       this.selectedAnswers = [];
       this.numberEntry = NumberEntry.forAnswer(this.item.correctAnswer);
       // A new source stops the playing audio without an ended event.
       this.audioPlaying = false;
+      if (this.savedAnswer !== undefined) {
+        this.answersLocked = true;
+        if (this.unit.answerType === 'number') {
+          this.numberEntry.digits = String(this.savedAnswer).split('').map(Number);
+          this.numberEntry.activeIndex = -1;
+        } else {
+          this.selectedAnswers = Array.isArray(this.savedAnswer) ? this.savedAnswer : [this.savedAnswer];
+        }
+        return;
+      }
       this.answersLocked = !!this.unit.audioRequired && !!this.item.src &&
         ['audio', 'word-select', 'inline-answers'].includes(this.unit.questionType);
     }
@@ -112,7 +123,7 @@ export class ItemViewComponent implements OnChanges {
   }
 
   onQuestionAudioPlayed(): void {
-    this.answersLocked = false;
+    if (this.savedAnswer === undefined) this.answersLocked = false;
   }
 
   onAnswerClick(answerIndex: number): void {
@@ -158,6 +169,7 @@ export class ItemViewComponent implements OnChanges {
   /* Whether an answer input must be ignored. If so, the audio button wobbles, unless its audio is already
      playing. */
   private refuseWhileLocked(): boolean {
+    if (this.savedAnswer !== undefined) return true;
     if (!this.answersLocked) return false;
     if (!this.audioPlaying) this.audioButtonWobbles += 1;
     return true;

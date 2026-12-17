@@ -11,7 +11,7 @@ Both conform to the Verona API definition:
 
 ## Main characteristics
 - All tasks within a unit have the same structure.
-- No going back to a previous task.
+- A timed attempt always moves forward. Hosts can explicitly request [read-only review](docs/review.md) of saved answers.
 - Timing values for every task are taken and summed up. Both are part of the result data.
 
 ## Documentation

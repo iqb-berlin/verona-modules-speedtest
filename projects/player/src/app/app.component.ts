@@ -1,13 +1,15 @@
 import { Component, HostListener, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
-import { fromEvent } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { switchMap, timer, map } from 'rxjs';
+import { readReview, Review, SavedAnswer } from './review';
 import { FileService } from 'common/services/file.service';
 import { Unit } from 'common/interfaces/unit';
 import { defaultOutroText } from 'common/constants';
 import { UnitParseError, UNIT_PARSE_ERROR_MESSAGES, parseUnitDefinition } from 'common/services/unit-validation';
 import { ItemViewComponent } from './item-view/item-view.component';
-import { StartCommand, VeronaAPIService, Response } from './verona-api.service';
+import { StartCommand, PageCommand, VeronaAPIService, Response } from './verona-api.service';
 
 @Component({
   selector: 'speedtest-player',
@@ -26,6 +28,7 @@ import { StartCommand, VeronaAPIService, Response } from './verona-api.service';
     @if (unit && unit.questions.length > 0 && !showOutroPage) {
       <speedtest-player-item-view [item]="unit.questions[activeItemIndex]"
                                   [unit]="unit"
+                                  [savedAnswer]="savedAnswer"
                                   (responseGiven)="onResponse($event)">
       </speedtest-player-item-view>
     }
@@ -74,41 +77,69 @@ export class AppComponent implements OnInit {
   sumCorrect: number = 0;
   sumWrong: number = 0;
 
+  private review?: Review;
+  savedAnswer?: SavedAnswer;
+
+  @HostListener('window:message', ['$event'])
+  onMessage(event: MessageEvent<StartCommand | PageCommand>): void {
+    if (event.source === window.parent && event.data) VeronaAPIService.handleMessage(event.data);
+  }
+
   constructor() {
-    fromEvent(window, 'message')
-      .subscribe((event: Event): void => {
-        VeronaAPIService.handleMessage((event as MessageEvent<StartCommand>).data);
-      });
+    VeronaAPIService.pageCommand.pipe(takeUntilDestroyed()).subscribe(page => this.showPage(page));
+    VeronaAPIService.startCommand.pipe(
+      // Destroy the previous view first. A new start cancels any pending load.
+      switchMap((message) => {
+        this.resetUnitState();
+        return timer(0).pipe(map(() => message));
+      }),
+      takeUntilDestroyed()
+    ).subscribe(message => this.start(message));
   }
 
   ngOnInit(): void {
-    VeronaAPIService.startCommand
-      .subscribe((message: StartCommand): void => {
-        if (!message.unitDefinition) return;
-        this.resetUnitState();
-        // Wait for the child component to be destroyed, before loading the new unit.
-        setTimeout(() => {
-          const result = parseUnitDefinition(message.unitDefinition);
-          if (result.error) {
-            this.showLoadError(result.error);
-            VeronaAPIService.sendState({});
-            return;
-          }
-          this.unit = result.unit;
-          if (message.unitState?.dataParts !== undefined && Object.keys(message.unitState?.dataParts).length > 0) {
-            const { dataParts } = message.unitState;
-            const sums = JSON.parse(dataParts['sums']) as Response[];
-            // Add 1 because the stored index has already been seen and answered
-            const lastAnswered = JSON.parse(dataParts['activeQuestionIndex']) as Response[];
-            this.activeItemIndex = Number(lastAnswered[0].value) + 1;
-            this.sumCorrect = Number(sums[0].value);
-            this.sumWrong = Number(sums[1].value);
-            if (this.activeItemIndex >= this.unit.questions.length) this.showOutroPage = true;
-          }
-          VeronaAPIService.sendState({});
-        });
-      });
     VeronaAPIService.sendReady();
+  }
+
+  private start(message: StartCommand): void {
+    if (message.playerConfig?.speedtestReview === true) {
+      this.review = readReview(message.unitDefinition, message.unitState?.dataParts ?? {});
+      const page = message.playerConfig.startPage ?? this.review?.answers.keys().next().value;
+      if (!page || !this.showPage(page)) {
+        this.review = undefined;
+        this.loadErrorMessage = 'Keine lesbare Antwort für diese Seite gespeichert.';
+      }
+      return;
+    }
+    if (!message.unitDefinition) return;
+    const result = parseUnitDefinition(message.unitDefinition);
+    if (result.error) {
+      this.showLoadError(result.error);
+      VeronaAPIService.sendState({});
+      return;
+    }
+    this.unit = result.unit;
+    if (message.unitState?.dataParts !== undefined && Object.keys(message.unitState?.dataParts).length > 0) {
+      const { dataParts } = message.unitState;
+      const sums = JSON.parse(dataParts['sums']) as Response[];
+      // Add 1 because the stored index has already been seen and answered
+      const lastAnswered = JSON.parse(dataParts['activeQuestionIndex']) as Response[];
+      this.activeItemIndex = Number(lastAnswered[0].value) + 1;
+      this.sumCorrect = Number(sums[0].value);
+      this.sumWrong = Number(sums[1].value);
+      if (this.activeItemIndex >= this.unit.questions.length) this.showOutroPage = true;
+    }
+    VeronaAPIService.sendState({});
+  }
+
+  private showPage(page: string): boolean {
+    const answer = this.review?.answers.get(page);
+    if (!this.review || answer === undefined) return false;
+    this.unit = this.review.unit;
+    this.activeItemIndex = Number(page) - 1;
+    this.savedAnswer = answer;
+    VeronaAPIService.sendReviewPage(page, [...this.review.answers.keys()]);
+    return true;
   }
 
   async loadUnitFromFile(eventTarget: EventTarget | null): Promise<void> {
@@ -129,6 +160,8 @@ export class AppComponent implements OnInit {
   }
 
   private resetUnitState(): void {
+    this.review = undefined;
+    this.savedAnswer = undefined;
     this.unit = undefined;
     this.loadErrorMessage = undefined;
     this.activeItemIndex = 0;
@@ -139,6 +172,7 @@ export class AppComponent implements OnInit {
   }
 
   onResponse(answer: number | number[]) {
+    if (this.review || !this.unit || this.showOutroPage) return;
     const isCorrect = AppComponent.getIsCorrect(
       answer, this.unit?.questions[this.activeItemIndex].correctAnswer);
     if (isCorrect !== undefined) this.updateResultSums(isCorrect);

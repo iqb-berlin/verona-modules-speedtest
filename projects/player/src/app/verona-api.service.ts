@@ -4,11 +4,18 @@ export class VeronaAPIService {
   private static sessionID: string | undefined;
   static startCommand = new Subject<StartCommand>();
 
-  static handleMessage(messageData: StartCommand): void {
+  static pageCommand = new Subject<string>();
+
+  static handleMessage(messageData: StartCommand | PageCommand): void {
     switch (messageData.type) {
       case 'vopStartCommand':
         VeronaAPIService.sessionID = messageData.sessionId;
         VeronaAPIService.startCommand.next(messageData);
+        break;
+      case 'vopPageNavigationCommand':
+        if (VeronaAPIService.sessionID && messageData.sessionId === VeronaAPIService.sessionID) {
+          VeronaAPIService.pageCommand.next(messageData.target);
+        }
         break;
       // no default
     }
@@ -32,6 +39,15 @@ export class VeronaAPIService {
       type: 'vopUnitNavigationRequestedNotification',
       sessionId: VeronaAPIService.sessionID as string,
       target: 'next'
+    });
+  }
+
+  static sendReviewPage(currentPage: string, pages: string[]): void {
+    VeronaAPIService.sendMessage({
+      type: 'vopStateChangedNotification',
+      sessionId: VeronaAPIService.sessionID as string,
+      timeStamp: String(Date.now()),
+      playerState: { currentPage, validPages: Object.fromEntries(pages.map(page => [page, page])) }
     });
   }
 
@@ -66,7 +82,14 @@ export class VeronaAPIService {
 }
 
 // Incoming
+export interface PageCommand {
+  type: 'vopPageNavigationCommand';
+  sessionId: string;
+  target: string;
+}
+
 export interface StartCommand {
+  playerConfig?: { speedtestReview?: boolean; startPage?: string };
   type: 'vopStartCommand';
   sessionId: string;
   unitDefinition: string;
@@ -85,7 +108,8 @@ export interface StateChangeNotification {
   type: 'vopStateChangedNotification';
   sessionId: string;
   timeStamp: string;
-  unitState: UnitState;
+  unitState?: UnitState;
+  playerState?: { currentPage: string; validPages: Record<string, string> };
   log?: LogEntry[];
 }
 
