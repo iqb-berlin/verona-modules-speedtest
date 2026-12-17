@@ -88,6 +88,10 @@ export class WordSelectComponent implements OnChanges {
 
   /* Words, numbers, punctuation and spaces as separate parts; only words are numbered. Spaces become
      non-breaking, since the parts are inline blocks and the line breaks between them anyway. */
+  static wordCount(sentence: string): number {
+    return WordSelectComponent.split(sentence).filter(part => part.wordIndex !== undefined).length;
+  }
+
   private static split(sentence: string): TextPart[] {
     const tokens = sentence.match(/\p{L}+\p{M}*|\p{N}+|[^\p{L}\p{N}\s]+|\s+/gu) ?? [];
     let wordIndex = 0;

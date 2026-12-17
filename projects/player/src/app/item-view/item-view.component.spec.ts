@@ -50,6 +50,20 @@ describe('ItemViewComponent', () => {
     fixture.componentInstance.responseGiven.subscribe(answer => responses.push(answer));
   });
 
+  it('keeps saved selections locked even after audio ends', () => {
+    fixture.componentRef.setInput('savedAnswer', [0, 2]);
+    show(textUnit(true));
+    fixture.componentInstance.onQuestionAudioPlayed();
+    answerButton(1).click();
+    fixture.componentInstance.onNext();
+    fixture.detectChanges();
+    expect(answerButton(0).getAttribute('aria-pressed')).toBe('true');
+    expect(answerButton(1).getAttribute('aria-pressed')).toBe('false');
+    expect(answerButton(2).getAttribute('aria-pressed')).toBe('true');
+    expect(nextButton()).toBeNull();
+    expect(responses).toEqual([]);
+  });
+
   it('submits a single-choice answer on the first click, without a next button', () => {
     show(textUnit(false));
     expect(nextButton()).toBeNull();

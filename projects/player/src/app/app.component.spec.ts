@@ -57,7 +57,7 @@ describe('AppComponent', () => {
   }
 
   beforeEach(async () => {
-    // The subject is static and the component never unsubscribes, so give every spec a fresh one.
+    // Give each test its own host channel.
     VeronaAPIService.startCommand = new Subject<StartCommand>();
     sendState = vi.spyOn(VeronaAPIService, 'sendState').mockReturnValue(undefined);
     sendNavRequest = vi.spyOn(VeronaAPIService, 'sendNavRequest').mockReturnValue(undefined);
@@ -156,6 +156,103 @@ describe('AppComponent', () => {
     it('shows the default text when the unit sets none or an empty one', () => {
       expect(outroAfterLastAnswer(textUnit([0]))).toBe(defaultOutroText);
       expect(outroAfterLastAnswer({ ...textUnit([0]), outroText: '' })).toBe(defaultOutroText);
+    });
+  });
+
+  describe('saved answer review', () => {
+    let sendReviewPage: Mock;
+    const record = (value: number | number[]) => JSON.stringify([{ id: 'value', status: 'CODING_COMPLETE', value }]);
+
+    function start(unit: Unit, dataParts: Record<string, string>, startPage?: string): void {
+      VeronaAPIService.handleMessage({
+        type: 'vopStartCommand', sessionId: 'review', unitDefinition: JSON.stringify(unit),
+        playerConfig: { speedtestReview: true, startPage }, unitState: { dataParts }
+      });
+      vi.runOnlyPendingTimers();
+      fixture.detectChanges();
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      sendReviewPage = vi.spyOn(VeronaAPIService, 'sendReviewPage').mockReturnValue(undefined);
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('advertises opt-in review and reports only VERONA 5.2 page state', () => {
+      vi.spyOn(VeronaAPIService, 'sendReady').mockRestore();
+      sendReviewPage.mockRestore();
+      const host = vi.spyOn(window.parent, 'postMessage').mockImplementation(() => undefined);
+      try {
+        VeronaAPIService.sendReady();
+        expect(host.mock.calls[0][0]).toMatchObject({ type: 'vopReadyNotification', supportsSpeedtestReview: true });
+        start(textUnit([0]), { question_0: record(1) });
+        expect(host.mock.calls[1][0]).toEqual({
+          type: 'vopStateChangedNotification', sessionId: 'review',
+          timeStamp: new Date().toISOString(), playerState: { validPages: { 1: '1' }, currentPage: '1' }
+        });
+      } finally {
+        host.mockRestore();
+      }
+    });
+
+    it('only offers recorded pages, ignores foreign commands and never submits a response', () => {
+      start(textUnit([1, 0, 0]), { question_0: record(0), question_2: record(1) });
+      expect(sendReviewPage).toHaveBeenCalledWith('1', ['1', '3']);
+      expect(component.savedAnswer).toBe(0);
+      const go = (sessionId: string, target: string) => {
+        VeronaAPIService.handleMessage({ type: 'vopPageNavigationCommand', sessionId, target });
+      };
+      go('foreign', '3');
+      go('review', '2');
+      expect(component.activeItemIndex).toBe(0);
+      go('review', '3');
+      expect(component.savedAnswer).toBe(1);
+      expect(component.activeItemIndex).toBe(2);
+      component.onResponse(0);
+      expect(component.sumCorrect).toBe(0);
+      expect(sendState).not.toHaveBeenCalled();
+      expect(sendNavRequest).not.toHaveBeenCalled();
+    });
+
+    it('leaves a saved zero untouched after keyboard input', () => {
+      const unit = { ...textUnit([12]), answerType: 'number' as const };
+      start(unit, { question_0: record(0) });
+      const host = fixture.nativeElement as HTMLElement;
+      const boxes = () => host.querySelector('speedtest-player-number-boxes')?.textContent?.trim();
+      expect(boxes()).toBe('0');
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: '5' }));
+      fixture.detectChanges();
+      expect(boxes()).toBe('0');
+      expect(host.querySelector('speedtest-player-next-button, speedtest-player-keypad')).toBeNull();
+      expect(sendState).not.toHaveBeenCalled();
+    });
+
+    it('keeps the original timed flow on the next start', () => {
+      const unit = textUnit([1, 0]);
+      start(unit, { question_1: record(1) }, '2');
+      expect(component.savedAnswer).toBe(1);
+      VeronaAPIService.handleMessage({
+        type: 'vopStartCommand', sessionId: 'normal', unitDefinition: JSON.stringify(unit),
+        unitState: { dataParts: dataPartsFor(0, 0, 1) }
+      });
+      vi.runOnlyPendingTimers();
+      expect(component.savedAnswer).toBeUndefined();
+      expect(component.activeItemIndex).toBe(1);
+      component.onResponse(0);
+      expect(component.sumWrong).toBe(1);
+      expect(sendNavRequest).toHaveBeenCalledOnce();
+    });
+
+    it('never falls back to a live attempt for an invalid start page or answer', () => {
+      start(textUnit([0]), { question_0: record(0) }, '2');
+      expect(component.unit).toBeUndefined();
+      expect(component.loadErrorMessage).toBeTruthy();
+      start(textUnit([0]), { question_0: record(3) });
+      expect(component.unit).toBeUndefined();
+      expect(sendState).not.toHaveBeenCalled();
     });
   });
 
